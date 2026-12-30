@@ -1,8 +1,5 @@
 .env
 *.csv
-model.pkl
-vectorizer.pkl
-*.pkl
 *.png
 history.json
 __pycache__/
