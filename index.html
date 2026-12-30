@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detection</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --fake: #f87171;
+            --real: #4ade80;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            padding: 20px;
+        }
+        .container { max-width: 700px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 24px; }
+        h1 { font-size: 1.75rem; margin-bottom: 8px; letter-spacing: -0.5px; }
+        .subtitle { color: var(--muted); font-size: 0.95rem; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+        }
+
+        textarea {
+            width: 100%;
+            height: 140px;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            color: var(--text);
+            font-size: 1rem;
+            resize: vertical;
+            margin-bottom: 12px;
+        }
+        textarea:focus { outline: none; border-color: var(--accent); }
+
+        .row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        button {
+            flex: 1 1 140px;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:active { transform: scale(0.98); }
+        button.check { background: var(--accent); color: #0f172a; }
+        button.check:hover { opacity: 0.9; }
+        button.secondary { background: var(--border); color: var(--text); }
+        button.secondary:hover { background: #475569; opacity: 0.9; }
+        button.example { flex: 0 0 auto; font-size: 0.85rem; padding: 8px 12px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+        button.example:hover { border-color: var(--accent); color: var(--accent); }
+
+        .result { margin-top: 16px; padding: 18px; border-radius: 12px; display: none; text-align: center; border: 1px solid var(--border); }
+        .result.show { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .result.fake { border-color: var(--fake); background: rgba(248,113,113,0.1); }
+        .result.real { border-color: var(--real); background: rgba(74,222,128,0.1); }
+        .label { font-size: 2rem; font-weight: 800; margin: 8px 0 4px; text-transform: uppercase; letter-spacing: 1px; }
+        .result.fake .label { color: var(--fake); }
+        .result.real .label { color: var(--real); }
+        .conf { color: var(--muted); font-size: 0.95rem; }
+
+        .section-title { font-size: 1rem; font-weight: 700; margin: 0 0 10px; color: var(--text); }
+
+        #historyList { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+        .history-item {
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            font-size: 0.9rem;
+        }
+        .history-item .text { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .history-item .meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--muted); }
+        .history-item .badge { font-weight: 700; text-transform: uppercase; font-size: 0.75rem; padding: 2px 8px; border-radius: 6px; }
+        .history-item .badge.fake { color: var(--fake); background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.2); }
+        .history-item .badge.real { color: var(--real); background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.2); }
+
+        .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 16px; }
+
+        .accuracy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 8px; }
+        .acc-card { background: #0f172a; border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; }
+        .acc-card .val { font-size: 1.5rem; font-weight: 800; color: var(--accent); }
+        .acc-card .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+        .conf-badge { font-weight: 700; }
+
+        .fc-verdict { font-size: 1.5rem; font-weight: 800; margin: 8px 0 4px; text-transform: uppercase; letter-spacing: 1px; }
+        .fc-verdict.TRUE { color: var(--real); }
+        .fc-verdict.FALSE { color: var(--fake); }
+        .fc-verdict.UNVERIFIED { color: #fbbf24; }
+        .fc-reason { color: var(--muted); font-size: 0.95rem; margin-top: 8px; }
+        .fc-sources { margin-top: 10px; text-align: left; }
+        .fc-sources a { color: var(--accent); font-size: 0.85rem; display: block; word-break: break-all; margin-top: 4px; }
+        .fc-ws { margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; font-size: 0.9rem; color: var(--muted); }
+        .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 480px) {
+            body { padding: 14px; }
+            h1 { font-size: 1.4rem; }
+            .card { padding: 16px; border-radius: 12px; }
+            .row { flex-direction: column; }
+            button { flex: 1 1 100%; }
+            button.example { flex: 0 0 auto; width: 100%; text-align: left; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Fake News Detection</h1>
+            <p class="subtitle">Paste a news article to check whether it is REAL or FAKE.</p>
+        </header>
+
+        <div class="card">
+            <h2 class="section-title">Enter News Text</h2>
+            <textarea id="newsText" placeholder="Type or paste news text here..."></textarea>
+
+            <div class="row">
+                <button class="check" onclick="predict()">Check News</button>
+                <button class="secondary" onclick="clearHistory()">Clear History</button>
+            </div>
+
+            <div class="row examples" id="examples">
+                <button class="example" onclick="loadExample('The president announced a new economic policy today after meeting with cabinet members.')">Example: Real-sounding</button>
+                <button class="example" onclick="loadExample('SHOCKING: You will not believe what happened next! Secret doctors hate this one simple trick for weight loss!')">Example: Clickbait</button>
+            </div>
+
+            <div id="result" class="result">
+                <div class="label" id="predLabel">--</div>
+                <div class="conf" id="predConf">Confidence: --</div>
+            </div>
+            <div id="error" style="color: var(--fake); margin-top: 10px; font-size: 0.9rem; display: none;"></div>
+        </div>
+
+        <div class="card">
+            <h2 class="section-title">Live Fact Check</h2>
+            <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 12px;">Web-search the claim and get a verdict (TRUE / FALSE / UNVERIFIED) with source links.</p>
+            <textarea id="factClaim" placeholder="Type a claim to fact-check... e.g. Virat Kohli is dead"></textarea>
+            <div class="row">
+                <button class="check" onclick="factCheck()">Fact Check</button>
+                <button class="secondary" onclick="loadFactExample()">Example</button>
+            </div>
+            <div id="factResult" class="result" style="text-align: left;"></div>
+            <div id="factError" style="color: var(--fake); margin-top: 10px; font-size: 0.9rem; display: none;"></div>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <h2 class="section-title">Model Accuracy</h2>
+            </div>
+            <div class="accuracy-grid">
+                <div class="acc-card">
+                    <div class="val" id="accSgd">--</div>
+                    <div class="lbl">SGD Classifier</div>
+                </div>
+                <div class="acc-card">
+                    <div class="val" id="accLr">--</div>
+                    <div class="lbl">Logistic Regression</div>
+                </div>
+                <div class="acc-card">
+                    <div class="val" id="accNb">--</div>
+                    <div class="lbl">Naive Bayes</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2 class="section-title">History</h2>
+            <ul id="historyList"></ul>
+            <div id="emptyHistory" class="empty">No predictions yet.</div>
+        </div>
+    </div>
+
+    <script>
+        const MODEL_ACCURACY = {
+            sgd: 96.59,
+            lr: 94.73,
+            nb: 85.80,
+        };
+
+        function renderAccuracies() {
+            document.getElementById("accSgd").textContent = MODEL_ACCURACY.sgd + "%";
+            document.getElementById("accLr").textContent = MODEL_ACCURACY.lr + "%";
+            document.getElementById("accNb").textContent = MODEL_ACCURACY.nb + "%";
+        }
+
+        async function loadHistory() {
+            try {
+                const res = await fetch("/history");
+                const data = await res.json();
+                const list = document.getElementById("historyList");
+                const empty = document.getElementById("emptyHistory");
+                list.innerHTML = "";
+                if (!data || data.length === 0) {
+                    empty.style.display = "block";
+                    list.style.display = "none";
+                    return;
+                }
+                empty.style.display = "none";
+                list.style.display = "block";
+                for (const item of data) {
+                    const li = document.createElement("li");
+                    li.className = "history-item";
+                    const cls = item.label === "FAKE" ? "fake" : "real";
+                    li.innerHTML = `
+                        <div class="text">${escapeHtml(item.text)}</div>
+                        <div class="meta">
+                            <span class="badge ${cls}">${item.label} <span class="conf-badge">(${Math.round(item.confidence * 100)}% confidence)</span></span>
+                        </div>
+                    `;
+                    list.appendChild(li);
+                }
+            } catch (e) {
+                console.error("Failed to load history", e);
+            }
+        }
+
+        async function clearHistory() {
+            try {
+                await fetch("/history", { method: "DELETE" });
+                document.getElementById("historyList").innerHTML = "";
+                document.getElementById("emptyHistory").style.display = "block";
+                document.getElementById("emptyHistory").textContent = "No predictions yet.";
+            } catch (e) {
+                console.error("Failed to clear history", e);
+            }
+        }
+
+        function loadExample(text) {
+            document.getElementById("newsText").value = text;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement("div");
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        async function predict() {
+            const textarea = document.getElementById("newsText");
+            const text = textarea.value.trim();
+            const resultDiv = document.getElementById("result");
+            const labelDiv = document.getElementById("predLabel");
+            const confDiv = document.getElementById("predConf");
+            const errorDiv = document.getElementById("error");
+
+            resultDiv.className = "result";
+            resultDiv.style.display = "none";
+            errorDiv.style.display = "none";
+            errorDiv.textContent = "";
+
+            if (!text) {
+                errorDiv.textContent = "Please enter some text.";
+                errorDiv.style.display = "block";
+                return;
+            }
+
+            try {
+                const res = await fetch("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: text }),
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errorDiv.textContent = data.error || "Something went wrong.";
+                    errorDiv.style.display = "block";
+                    return;
+                }
+
+                labelDiv.textContent = data.label;
+                labelDiv.className = "";
+                confDiv.textContent = "Confidence: " + Math.round(data.confidence * 100) + "%";
+                resultDiv.className = "result show " + data.label.toLowerCase();
+                resultDiv.style.display = "block";
+
+                textarea.value = "";
+                await loadHistory();
+            } catch (e) {
+                errorDiv.textContent = "Could not connect to the API. Make sure the server is running.";
+                errorDiv.style.display = "block";
+            }
+        }
+
+        function renderFactResult(data) {
+            const container = document.getElementById("factResult");
+            container.innerHTML = "";
+            const verdictDiv = document.createElement("div");
+            verdictDiv.className = "fc-verdict " + data.verdict;
+            verdictDiv.textContent = "Verdict: " + data.verdict;
+            container.appendChild(verdictDiv);
+
+            if (data.reason) {
+                const reasonDiv = document.createElement("div");
+                reasonDiv.className = "fc-reason";
+                reasonDiv.textContent = "Reason: " + data.reason;
+                container.appendChild(reasonDiv);
+            }
+
+            const sourcesDiv = document.createElement("div");
+            sourcesDiv.className = "fc-sources";
+            sourcesDiv.innerHTML = "<strong>Sources:</strong>";
+            const used = (data.ai_sources || []).slice(0, 5);
+            const list = used.length ? used : (data.sources || []).slice(0, 5);
+            for (const s of list) {
+                if (typeof s === "string") {
+                    const a = document.createElement("a");
+                    a.href = s;
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                    a.textContent = s;
+                    sourcesDiv.appendChild(a);
+                } else if (s.url) {
+                    const a = document.createElement("a");
+                    a.href = s.url;
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                    a.textContent = (s.title || s.url);
+                    sourcesDiv.appendChild(a);
+                }
+            }
+            container.appendChild(sourcesDiv);
+
+            const wsDiv = document.createElement("div");
+            wsDiv.className = "fc-ws";
+            const pct = Math.round((data.writing_style && data.writing_style.confidence) * 100);
+            wsDiv.textContent = "Writing style: " + (data.writing_style && data.writing_style.label || "--") + " (" + pct + "% confidence)";
+            container.appendChild(wsDiv);
+
+            container.className = "result show " + data.verdict.toLowerCase();
+            container.style.display = "block";
+        }
+
+        async function loadFactExample() {
+            document.getElementById("factClaim").value = "Virat Kohli is dead";
+        }
+
+        async function factCheck() {
+            const textarea = document.getElementById("factClaim");
+            const claim = textarea.value.trim();
+            const container = document.getElementById("factResult");
+            const errorDiv = document.getElementById("factError");
+
+            container.className = "result";
+            container.style.display = "none";
+            container.innerHTML = "";
+            errorDiv.style.display = "none";
+            errorDiv.textContent = "";
+
+            if (!claim) {
+                errorDiv.textContent = "Please enter a claim.";
+                errorDiv.style.display = "block";
+                return;
+            }
+
+            const btn = document.querySelector('button.check[onclick="factCheck()"]');
+            const origText = btn.textContent;
+            btn.textContent = "Checking...";
+            btn.classList.add("spinner");
+            btn.disabled = true;
+
+            try {
+                const res = await fetch("/fact-check", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ claim: claim }),
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errorDiv.textContent = data.error || "Something went wrong.";
+                    errorDiv.style.display = "block";
+                    return;
+                }
+
+                renderFactResult(data);
+                textarea.value = "";
+            } catch (e) {
+                errorDiv.textContent = "Could not connect to the API. Make sure the server is running.";
+                errorDiv.style.display = "block";
+            } finally {
+                btn.textContent = origText;
+                btn.classList.remove("spinner");
+                btn.disabled = false;
+            }
+        }
+
+        renderAccuracies();
+        loadHistory();
+    </script>
+</body>
+</html>

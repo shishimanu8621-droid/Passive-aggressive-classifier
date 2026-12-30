@@ -1,0 +1,10 @@
+.env
+*.csv
+model.pkl
+vectorizer.pkl
+*.pkl
+*.png
+history.json
+__pycache__/
+*.pyc
+.DS_Store
